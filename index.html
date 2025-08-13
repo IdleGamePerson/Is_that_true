@@ -1,0 +1,665 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stimmt das? Ein Spiel über Zahlen und Lügen</title>
+<style>
+  :root{
+    --bg:#0f1226;
+    --panel:#171a34;
+    --panel-2:#1f2350;
+    --text:#e9ecff;
+    --muted:#a9b0e6;
+    --good:#29d17e;
+    --bad:#ff5666;
+    --accent:#6b7bff;
+    --shadow: 0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+    background: radial-gradient(1000px 500px at 50% -200px, #2731a0 0%, rgba(39,49,160,0) 60%), var(--bg);
+    color:var(--text);
+    display:flex; align-items:center; justify-content:center;
+    min-height:100svh; padding:24px;
+  }
+  .wrap{
+    width:min(920px, 100%);
+    background: linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+    border:1px solid rgba(255,255,255,.08);
+    border-radius:20px; padding:24px; box-shadow:var(--shadow);
+  }
+  header{display:flex; gap:12px; align-items:center; justify-content:space-between; margin-bottom:8px;}
+  .title{font-weight:800; letter-spacing:.2px;}
+  .meta{display:flex; gap:12px; flex-wrap:wrap; color:var(--muted); font-size:14px}
+  .badge{background:rgba(255,255,255,.06); padding:6px 10px; border-radius:999px; border:1px solid rgba(255,255,255,.09);}
+  .grid{display:grid; grid-template-columns: 1fr 1fr; gap:16px; margin-top:10px;}
+  .card {
+  background: rgba(0,0,0,.15);
+  border: 1px solid rgba(255,255,255,.08);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center; /* vertikal zentrieren */
+  align-items: center;     /* horizontal zentrieren */
+  text-align: center;      /* Textzentrierung */
+}
+  .center{ text-align:center }
+  .the-number{
+    font-size: clamp(64px, 12vw, 140px);
+    line-height: .9;
+    font-weight: 900;
+    letter-spacing: 2px;
+    margin: 10px 0 4px;
+    text-shadow: 0 6px 30px rgba(0,0,0,.4);
+    min-height: 1em;
+  }
+  .instruction{
+    font-size: clamp(18px, 2.6vw, 28px);
+    font-weight: 800; margin-top:8px;
+  }
+  .truth{ color: var(--good); }
+  .lie{ color: var(--bad); }
+  .explain{ color: var(--muted); margin-top:10px; font-size:15px; }
+  .timer{
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    color: var(--accent);
+  }
+  .actions{ display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin-top:16px;}
+  button{
+    appearance:none; border:0; cursor:pointer;
+    padding:12px 16px; border-radius:12px; font-weight:700;
+    color:white; background: #3943ff; box-shadow: var(--shadow);
+    transition: transform .05s ease, filter .2s ease, background .2s ease;
+  }
+  button.secondary{ background:#2b315e;}
+  button.good{ background: #1ea766; }
+  button.bad{ background: #e13a49; }
+  button:disabled{ opacity:.6; cursor:not-allowed; filter:grayscale(.2);}
+  button:active{ transform: translateY(1px) }
+  .scores{ display:flex; gap:10px; }
+  .score{
+    background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.08);
+    padding:10px 12px; border-radius:12px; min-width:130px;
+  }
+  .score .name{ color:var(--muted); font-size:13px; }
+  .score .pts{ font-weight:900; font-size:22px; }
+  .status{
+    margin-top:12px; text-align:center; color:var(--muted);
+  }
+  .result{
+    text-align:center; padding:28px 18px;
+  }
+  .winner{
+    font-size: clamp(26px, 4vw, 38px); font-weight:900; margin:8px 0 4px;
+  }
+  .sub{ color:var(--muted); }
+  .hidden{ display:none !important; }
+  .sep{ height:1px; background:rgba(255,255,255,.08); margin:14px 0;}
+  footer{ display:flex; justify-content:center; margin-top:10px; color:var(--muted); font-size:13px;}
+  #roundButtons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+#roundButtons button {
+  width: 100%;
+}
+.option{ display:flex; flex-direction:column; align-items:center; gap:6px; margin:8px 0 6px; }
+.option .hint{ font-size:12px; color:var(--muted); }
+.chk{ display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none; }
+.chk input{ width:18px; height:18px; }
+#langOption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+#langOption select {
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,.2);
+  background: var(--panel);
+  color: var(--text);
+}
+</style>
+</head>
+<body>
+  <div class="wrap" role="application" aria-label="Stimmt das? –  Ein Spiel">
+    <header>
+      <div class="title">Stimmt das?</div>
+      <div class="meta">
+        <div class="badge">Ein ziemlich cooles Spiel (vielleicht)</div>
+      </div>
+    </header>
+    <div class="grid">
+      <div class="card">
+        <div class="scores">
+          <div class="score" id="scoreP1" aria-live="polite">
+            <div class="name">Spieler 1</div>
+            <div><span class="pts" id="pts1">0</span> Punkte</div>
+          </div>
+          <div class="score" id="scoreP2" aria-live="polite">
+            <div class="name">Spieler 2</div>
+            <div><span class="pts" id="pts2">0</span> Punkte</div>
+          </div>
+        </div>
+        <div class="sep"></div>
+        <div class="status" id="status">Bereit? Klick auf „Spiel starten“.</div>
+        <div class="actions"><div class="actions" id="roundButtons">
+            <button data-rounds="3">3 Runden</button>
+            <button data-rounds="5">5 Runden</button>
+            <button data-rounds="7">7 Runden</button>
+            <button data-rounds="10">10 Runden</button>
+            <button data-rounds="12">12 Runden</button>
+            <button data-rounds="15">15 Runden</button>
+            <button data-rounds="20">20 Runden</button>
+            <button data-rounds="25">25 Runden</button>
+            <button data-rounds="30">30 Runden</button>
+            <button data-rounds="40">40 Runden</button>
+            <button data-rounds="50">50 Runden</button>
+            <button data-rounds="999999999999999999999">Endlosmodus</button>
+          </div>
+          <div id="modeOption" class="option">
+            <label class="chk">
+              <input type="checkbox" id="hardModeToggle" />
+              <span>Schwieriger Modus</span>
+            </label>
+            <div class="hint" id="modeHint">Zahlen 0-9 • 150s Ratezeit • 20 Basispunkte • 1 Bonuspunkt pro 15s</div>
+          </div>             
+          <div id="langOption" class="option">
+            <label for="langSelect">Sprache / Language / Idioma:</label>
+            <select id="langSelect">
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+            </select>
+          </div>          
+          <button id="restartBtn" class="secondary hidden">Neu starten</button>          
+          <button id="restartBtn" class="secondary hidden">Neu starten</button>
+        </div>
+      </div>
+      <div class="card center" id="playArea">
+        <div class="the-number hidden" id="theNumber"></div>
+        <div class="instruction" id="instructionLine"><span class="timer" id="timer">10</span>s…</div>
+        <div class="explain hidden" id="explain"></div>
+        <div class="actions hidden" id="guessButtons" aria-live="polite" aria-label="Antwortknöpfe">
+          <button class="good" id="btnTruth">Der andere Spieler lügt nicht.</button>
+          <button class="bad" id="btnLie">Der andere Spieler lügt.</button>
+        </div>
+        <div class="result hidden" id="turnResult">
+          <div id="turnFeedback" style="font-weight:800"></div>
+          <div class="sub" id="turnDetail"></div>
+          <div class="actions" style="margin-top:18px;">
+            <button id="nextBtn">Weiter</button>
+          </div>
+        </div>
+        <div class="result hidden" id="finalResult" aria-live="polite">
+          <div class="winner" id="winnerLine">–</div>
+          <div class="sub" id="finalScores">–</div>
+          <div class="actions" style="margin-top:18px;">
+            <button id="playAgainBtn">Noch mal!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <footer>
+      Notiz: Dreht den Bildschirm zwischen den Zügen, damit der ratende Spieler die Anweisung nicht sieht.
+    </footer>
+  </div>
+  <script>
+    (() => {
+      const SHOW_SECONDS = 3;
+      let ROUNDS = 3;
+      const hardToggle = document.getElementById('hardModeToggle');
+const modeOption = document.getElementById('modeOption');
+let currentLang = 'de';
+const langSelect = document.getElementById('langSelect');
+function t(key) {
+  return translations[currentLang][key] || key;
+}
+function renderTutorial(){
+  // Nur im Hauptmenü anzeigen
+  if (state.phase !== 'idle') return;
+  instructionLineEl.innerHTML = `
+    <p style="font-size: 30px; color: #6b7bff;">${t('tutorial_title')}</p>
+    <p style="font-size: 15px;">
+      ${t('tutorial1')}<br>${t('tutorial2')}<br>${t('tutorial3')}<br>${t('tutorial4')}
+    </p>
+    <p style="font-size: 20px; color: #6b7bff;">${t('tutorial_ending')}</p>
+  `;
+}
+function formatRoundsLabel(n){
+  if (n > 1e20) {
+    return t('endlessMode');
+  }
+  return `${n} ${t('roundsLabel')}`;
+}
+function updateRoundButtonsText(){
+  const wrap = document.getElementById('roundButtons');
+  if (!wrap) return;
+  wrap.querySelectorAll('button').forEach(btn => {
+    const n = parseInt(btn.dataset.rounds, 10);
+    if (!Number.isNaN(n)) btn.textContent = formatRoundsLabel(n);
+  });
+}
+const langOption = document.getElementById('langOption'); // Container der Sprachauswahl
+const scoresWrap = document.querySelector('.scores');
+const translations = {
+  de: {
+    title: "Stimmt das?",
+    ready: "Bereit? Wähle die Rundenanzahl.",
+    mustTruth: "Du musst die Wahrheit sagen.",
+    mustLie: "Du musst lügen.",
+    explain: "Der andere Spieler muss erkennen, ob du lügst oder die Wahrheit sagst, über was die Zahl ist.",
+    guessPrompt: "Drücke einen Knopf: Hat der andere gelogen oder nicht?",
+    guessTruth: "Der andere Spieler lügt nicht.",
+    guessLie: "Der andere Spieler lügt.",
+    timeUp: "Zeit abgelaufen! Kein Punkt.",
+    correctLie: "Die richtige Antwort war: „Der andere Spieler lügt.“",
+    correctTruth: "Die richtige Antwort war: „Der andere Spieler lügt nicht.“",
+    winner1: "🏆 Spieler 1 gewinnt!",
+    winner2: "🏆 Spieler 2 gewinnt!",
+    draw: "🤝 Unentschieden!",
+    roundsLabel: "Runden",
+    player: "Spieler",
+    points: "Punkte",
+    endlessMode: "Endlosmodus",
+    numbers: "Zahlen",
+    tutorial_title: "Wie man spielt",
+    tutorial1: "In einer Runde wird einem Spieler eine Zahl gezeigt. Dieser muss entweder lügen oder die Wahrheit sagen, über was die Zahl ist.",
+    tutorial2: "Der andere Spieler darf diesem Spieler auch Fragen stellen. Die Fragen müssen beantwortet werden, aber es ist egal, ob die Antwort korrekt ist.",
+    tutorial3: "Erkennt der andere Spieler richtig, ob gelogen wird oder nicht, erhält dieser Basispunkte plus einen Bonus abhängig von Geschwindigkeit.",
+    tutorial4: "Es ist nicht erlaubt, zu ändern, was man behauptet, über was die Zahl ist, und es ist verboten, zu sagen, dass man lügt.",
+    tutorial_ending: "Wer am Ende am meisten Punkte hat, gewinnt!"
+  },
+  en: {
+    title: "Is that true?",
+    ready: "Ready? Choose the number of rounds.",
+    mustTruth: "You must tell the truth.",
+    mustLie: "You must lie.",
+    explain: "The other player must figure out if you are lying or telling the truth about the number.",
+    guessPrompt: "Press a button: Is the other player lying or not?",
+    guessTruth: "The other player is telling the truth.",
+    guessLie: "The other player is lying.",
+    timeUp: "Time's up! No point.",
+    correctLie: "The correct answer was: “The other player is lying.”",
+    correctTruth: "The correct answer was: “The other player is telling the truth.”",
+    winner1: "🏆 Player 1 wins!",
+    winner2: "🏆 Player 2 wins!",
+    draw: "🤝 Draw!",
+    roundsLabel: "Rounds",
+    player: "Player",
+    points: "Points",
+    endlessMode: "Endless mode",
+    numbers: "Numbers",
+    tutorial_title: "How to Play",
+    tutorial1: "In a round, a player is shown a number. They must either lie or tell the truth about what the number is.",
+    tutorial2: "The other player may also ask that player questions. The questions must be answered, but it doesn't matter whether the answer is correct.",
+    tutorial3: "If the other player correctly identifies whether a lie is being told, they receive base points plus a bonus based on speed.",
+    tutorial4: "They are not allowed to change what they say about the number, and it is forbidden to say they are lying.",
+    tutorial_ending: "Whoever has the most points at the end wins!"
+  },
+  es: {
+    title: "¿Es eso cierto?",
+    ready: "¿Listo? Elige el número de rondas.",
+    mustTruth: "Debes decir la verdad.",
+    mustLie: "Debes mentir.",
+    explain: "El otro jugador debe averiguar si mientes o dices la verdad sobre el número.",
+    guessPrompt: "Pulsa un botón: ¿El otro jugador miente o no?",
+    guessTruth: "El otro jugador dice la verdad.",
+    guessLie: "El otro jugador miente.",
+    timeUp: "¡Tiempo terminado! Sin punto.",
+    correctLie: "La respuesta correcta era: “El otro jugador miente.”",
+    correctTruth: "La respuesta correcta era: “El otro jugador dice la verdad.”",
+    winner1: "🏆 ¡Jugador 1 gana!",
+    winner2: "🏆 ¡Jugador 2 gana!",
+    draw: "🤝 ¡Empate!",
+    roundsLabel: "Rondas",
+    player: "Jugador",
+    points: "Puntos",
+    endlessMode: "Modo infinito",
+    numbers: "Números",
+    tutorial_title: "Cómo jugar",
+    tutorial1: "En una ronda, a un jugador se le muestra un número. Debe mentir o decir la verdad sobre ese número.",
+    tutorial2: "El otro jugador también puede hacerle preguntas. Las preguntas deben responderse, pero no importa si la respuesta es correcta.",
+    tutorial3: "Si el otro jugador identifica correctamente si se está diciendo una mentira, recibe puntos base más una bonificación basada en la velocidad.",
+    tutorial4: "No puede cambiar lo que dice sobre el número y está prohibido decir que está mintiendo.",
+    tutorial_ending: "¡Quien tenga más puntos al final gana!"
+  }
+};
+function updateStaticTexts(){
+  document.querySelector('.title').textContent = t('title');
+  statusEl.textContent = t('ready');
+  // Buttons
+  btnTruth.textContent = t('guessTruth');
+  btnLie.textContent = t('guessLie');
+  // Erklärungen etc. bei Bedarf initial anpassen
+  updateRoundButtonsText();
+  updateScoresLabels();
+  if (state.phase === 'idle') renderTutorial();
+}
+function getModeConfig(){
+  const hard = !!(hardToggle && hardToggle.checked);
+  return hard
+    ? { maxNumber: 99, guessSeconds: 60, basePoints: 15, bonusStep: 6 }
+    : { maxNumber: 9,  guessSeconds: 150, basePoints: 20, bonusStep: 15 };
+}
+function updateModeHint(){
+  const cfg = getModeConfig();
+  if (modeHint) {
+    modeHint.textContent = `Zahlen 0-${cfg.maxNumber} • ${cfg.guessSeconds}s Ratezeit • ${cfg.basePoints} Basispunkte • 1 Bonuspunkt pro ${cfg.bonusStep}s`;
+  }
+}
+function updateScoresLabels(){
+  if (!scoresWrap) return;
+
+  const scoreBoxes = scoresWrap.querySelectorAll('.score');
+  scoreBoxes.forEach((box, idx) => {
+    // Spieler-Label
+    const nameEl = box.querySelector('.name');
+    if (nameEl) nameEl.textContent = `${t('player')} ${idx + 1}`;
+
+    // Zweite Zeile: Zahl + Einheit
+    const line = box.querySelector('div:nth-of-type(2)');
+    if (!line) return;
+
+    const ptsSpan = line.querySelector('.pts');
+    if (!ptsSpan) return;
+
+    // Entferne alles hinter der Punktezahl (alte Texte, alte unit)
+    while (ptsSpan.nextSibling) {
+      ptsSpan.nextSibling.remove();
+    }
+
+    // Einheit anfügen
+    const space = document.createTextNode(' ');
+    const unit = document.createElement('span');
+    unit.className = 'unit';
+    unit.textContent = t('points');
+
+    line.appendChild(space);
+    line.appendChild(unit);
+  });
+}
+
+
+      // === State ===
+      const state = {
+        round: 1,
+        turnInRound: 1, // 1 => Spieler 1 zeigt; 2 => Spieler 2 zeigt
+        scores: [0, 0], // [P1, P2]
+        currentNumber: null,
+        mustTruth: null,
+        phase: "idle", // 'idle' | 'showing' | 'guessing' | 'feedback' | 'ended'
+        timer: SHOW_SECONDS,
+      };
+    
+      // === Elemente ===
+      const statusEl = document.getElementById('status');
+      const restartBtn = document.getElementById('restartBtn');
+      const roundButtonsWrap = document.getElementById('roundButtons');
+    
+      const theNumberEl = document.getElementById('theNumber');
+      const instructionLineEl = document.getElementById('instructionLine');
+      const explainEl = document.getElementById('explain');
+    
+      const guessButtons = document.getElementById('guessButtons');
+      const btnTruth = document.getElementById('btnTruth');
+      const btnLie = document.getElementById('btnLie');
+    
+      const turnResult = document.getElementById('turnResult');
+      const turnFeedback = document.getElementById('turnFeedback');
+      const turnDetail = document.getElementById('turnDetail');
+      const nextBtn = document.getElementById('nextBtn');
+    
+      const finalResult = document.getElementById('finalResult');
+      const winnerLine = document.getElementById('winnerLine');
+      const finalScores = document.getElementById('finalScores');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+    
+      const pts1 = document.getElementById('pts1');
+      const pts2 = document.getElementById('pts2');
+    
+      // === Präzise Countdown-Helfer ===
+      let cancelShowCountdown = null;
+      let cancelGuessCountdown = null;
+      let guessTimeLeft = 0;
+    
+      function accurateCountdown(totalSeconds, onTick, onDone){
+        const end = performance.now() + totalSeconds * 1000;
+        let stopped = false;
+    
+        function step(){
+          if (stopped) return;
+          const msLeft = end - performance.now();
+          const secondsLeft = Math.max(0, Math.ceil(msLeft / 1000));
+          onTick(secondsLeft);
+          if (secondsLeft <= 0) { onDone(); return; }
+          const next = Math.max(50, (msLeft % 1000) || 1000);
+          setTimeout(step, next);
+        }
+        step();
+        return () => { stopped = true; };
+      }
+    
+      // === Hilfsfunktionen ===
+      function currentSpeaker(){ return state.turnInRound === 1 ? 1 : 2; }
+      function currentGuesser(){ return currentSpeaker() === 1 ? 2 : 1; }
+    
+      function updateStatus(){
+        if(state.phase === 'showing'){
+          statusEl.textContent = ROUNDS < 99999 ? `Runde ${state.round} von ${ROUNDS} • Spieler ${currentSpeaker()} sieht Zahl • Spieler ${currentGuesser()} schaut weg` : `Runde ${state.round} • Spieler ${currentSpeaker()} sieht Zahl • Spieler ${currentGuesser()} schaut weg`;
+        } else if(state.phase === 'guessing'){
+          const cfg = getModeConfig();
+          statusEl.textContent = ROUNDS < 99999 ? `Runde ${state.round} von ${ROUNDS} • Spieler ${currentGuesser()} erkennt Wahrheit/Lüge (${guessTimeLeft}s verbleibend → +${Math.floor((guessTimeLeft - 1) / cfg.bonusStep)} Punkte Bonus bei richtiger Antwort)` : `Runde ${state.round} • Spieler ${currentGuesser()} erkennt Wahrheit/Lüge (${guessTimeLeft}s verbleibend → +${Math.floor((guessTimeLeft - 1) / cfg.bonusStep)} Punkte Bonus bei richtiger Antwort)`;
+        } else if(state.phase === 'feedback'){
+          statusEl.textContent = ROUNDS < 99999 ? `Runde ${state.round} von ${ROUNDS} • Auswertung` : `Runde ${state.round} • Auswertung`;
+        } else if(state.phase === 'ended'){
+          statusEl.textContent = `Spielende`;
+        } else {
+          statusEl.textContent = `Bereit? Wähle die Rundenanzahl.`;
+        }
+      }
+    
+      function hideNumber(){
+        theNumberEl.textContent = "";
+        theNumberEl.classList.add('hidden');
+      }
+      function showNumber(n){
+        theNumberEl.textContent = String(n);
+        theNumberEl.classList.remove('hidden');
+      }
+    
+      function resetGame(){
+        if (cancelShowCountdown) cancelShowCountdown();
+        if (cancelGuessCountdown) cancelGuessCountdown();
+    
+        state.round = 1;
+        state.turnInRound = 1;
+        state.scores = [0,0];
+        state.phase = "idle";
+        state.timer = SHOW_SECONDS;
+    
+        pts1.textContent = "0"; 
+        pts2.textContent = "0";
+    
+        hideNumber();
+        if (langOption) langOption.classList.remove('hidden');
+        renderTutorial();
+        explainEl.textContent = "";
+        explainEl.classList.add('hidden');
+    
+        guessButtons.classList.add('hidden');
+        turnResult.classList.add('hidden');
+        finalResult.classList.add('hidden');
+    
+        if (scoresWrap) scoresWrap.classList.add('hidden');
+
+if (roundButtonsWrap) roundButtonsWrap.classList.remove('hidden');
+const modeOption = document.getElementById('modeOption');
+if (modeOption) modeOption.classList.remove('hidden');
+updateModeHint(); // ← dynamischen Hinweis setzen
+
+        updateStatus();
+        updateStaticTexts()
+      }
+    
+      function startTurn(){
+        if (cancelShowCountdown) cancelShowCountdown();
+        if (cancelGuessCountdown) cancelGuessCountdown();
+    
+        state.phase = 'showing';
+        const cfg = getModeConfig();
+        state.currentNumber = Math.floor(Math.random() * (cfg.maxNumber + 1)); // 0..9
+        state.mustTruth = Math.random() < 0.5;
+        state.timer = SHOW_SECONDS;
+    
+        // Zahl zeigen
+        showNumber(state.currentNumber);
+    
+        // Erklärung pro Runde einblenden
+        explainEl.classList.remove('hidden');
+        explainEl.textContent = t('explain');
+    
+        // Anweisung (grün/rot) + 10s Timer
+        const text = state.mustTruth ? t('mustTruth') : t('mustLie');
+        instructionLineEl.innerHTML =
+          `<span class="${state.mustTruth ? 'truth' : 'lie'} instruction">${text}</span> • <span class="timer" id="timer">${state.timer}</span>s`;
+    
+        // UI
+        guessButtons.classList.add('hidden');
+        turnResult.classList.add('hidden');
+        finalResult.classList.add('hidden');
+    
+        if (roundButtonsWrap) roundButtonsWrap.classList.add('hidden');
+        if (scoresWrap) scoresWrap.classList.remove('hidden');
+    
+        updateStatus();
+        if (langOption) langOption.classList.add('hidden');
+        // Präziser 10s-Countdown
+        cancelShowCountdown = accurateCountdown(SHOW_SECONDS, (sLeft)=>{
+          state.timer = sLeft;
+          const t = document.getElementById('timer');
+          if (t) t.textContent = String(sLeft);
+        }, ()=>{
+          hideNumber();
+          showGuessButtons();
+        });
+      }
+    
+      function showGuessButtons(){
+        state.phase = 'guessing';
+        hideNumber();
+        instructionLineEl.innerHTML = `<span class="timer">Erkenne die Wahrheit/Lüge</span>`;
+        explainEl.textContent = t('guessPrompt');
+        guessButtons.classList.remove('hidden');
+        cfg = getModeConfig();
+        guessTimeLeft = cfg.guessSeconds;
+        updateStatus();
+    
+        if (cancelGuessCountdown) cancelGuessCountdown();
+        cancelGuessCountdown = accurateCountdown(cfg.guessSeconds, (sLeft)=>{
+          guessTimeLeft = sLeft;
+          updateStatus();
+        }, ()=>{
+          timeOutGuess();
+        });}
+    
+      function timeOutGuess(){
+        if (cancelGuessCountdown) cancelGuessCountdown();
+    
+        guessButtons.classList.add('hidden');
+        state.phase = 'feedback';
+        turnResult.classList.remove('hidden');
+        turnFeedback.textContent = t('timeUp');
+        turnFeedback.style.color = 'var(--bad)';
+    
+        const correctIsLie = !state.mustTruth;
+        const expl = correctIsLie ? t('correctLie') : t('correctTruth');
+        turnDetail.textContent = `Die Zahl war ${state.currentNumber}. ${expl}`;
+        updateStatus();
+      }
+      function onGuess(playerSaysLie){
+        if (cancelGuessCountdown) cancelGuessCountdown();
+        const correctIsLie = !state.mustTruth;
+        const guesser = currentGuesser();
+        const correct = playerSaysLie === correctIsLie;
+        const cfg = getModeConfig();
+        if(correct){
+          const bonus = Math.floor((guessTimeLeft - 1) / cfg.bonusStep);
+          const gained = cfg.basePoints + bonus;
+          state.scores[guesser - 1] += gained;
+          (guesser === 1 ? pts1 : pts2).textContent = String(state.scores[guesser - 1]);
+          turnFeedback.textContent = `Richtig! +${gained} Punkte (${cfg.basePoints} Basis + ${bonus} Bonus)`;
+          turnFeedback.style.color = 'var(--good)';
+        } else {
+          turnFeedback.textContent = 'Leider falsch. 0 Punkte';
+          turnFeedback.style.color = 'var(--bad)';}
+        state.phase = 'feedback';
+        guessButtons.classList.add('hidden');
+        turnResult.classList.remove('hidden');
+        const expl = correctIsLie ? t('correctLie') : t('correctTruth');
+        turnDetail.textContent = `Die Zahl war ${state.currentNumber}. ${expl}`;
+        updateStatus();}
+      function proceedNext(){
+        if (cancelShowCountdown) cancelShowCountdown();
+        if (cancelGuessCountdown) cancelGuessCountdown();
+        if(state.turnInRound === 1){
+          state.turnInRound = 2;
+          startTurn();
+        } else {
+          state.turnInRound = 1;
+          if(state.round < ROUNDS){
+            state.round += 1;
+            startTurn();
+          } else {
+            endGame();}}}
+      function endGame(){
+        state.phase = 'ended';
+        if (cancelShowCountdown) cancelShowCountdown();
+        if (cancelGuessCountdown) cancelGuessCountdown();
+        hideNumber();
+        turnResult.classList.add('hidden');
+        finalResult.classList.remove('hidden');
+        const [s1,s2] = state.scores;
+        let winnerText = '';
+        if(s1 > s2) winnerText = '🏆 Spieler 1 gewinnt!';
+        else if(s2 > s1) winnerText = '🏆 Spieler 2 gewinnt!';
+        else winnerText = '🤝 Unentschieden!';
+        winnerLine.textContent = winnerText;
+        finalScores.textContent = `Endstand — Spieler 1: ${s1} • Spieler 2: ${s2}`;
+        if (roundButtonsWrap) roundButtonsWrap.classList.remove('hidden');
+if (modeOption) modeOption.classList.remove('hidden');
+        updateStatus();}
+      if (restartBtn) restartBtn.addEventListener('click', resetGame);
+      btnTruth.addEventListener('click', () => onGuess(false));
+      btnLie.addEventListener('click', () => onGuess(true));
+      nextBtn.addEventListener('click', proceedNext);
+      playAgainBtn.addEventListener('click', resetGame);
+      if (roundButtonsWrap) {
+        roundButtonsWrap.querySelectorAll('button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    ROUNDS = parseInt(btn.dataset.rounds, 10);
+    hardMode = !!(hardToggle && hardToggle.checked);
+    roundButtonsWrap.classList.add('hidden');
+    if (modeOption) modeOption.classList.add('hidden');
+    if (scoresWrap) scoresWrap.classList.add('hidden');
+    startTurn();});});
+if (hardToggle) {
+  hardToggle.addEventListener('change', updateModeHint);}}
+if (langSelect) {
+  langSelect.addEventListener('change', () => {
+    currentLang = langSelect.value;
+    updateStaticTexts();
+  });} resetGame();})();
+</script>    
+</body>
+</html>
